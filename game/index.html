@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Emberfall Isles — Open World</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b2239;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+  #game{position:absolute;inset:0;display:block}
+  .panel{background:rgba(10,18,32,.72);border:1px solid rgba(255,180,90,.45);border-radius:12px;backdrop-filter:blur(4px);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  #hud{position:absolute;top:10px;left:10px;padding:10px 12px;min-width:210px;z-index:5}
+  #hud .name{font-weight:800;letter-spacing:.06em;font-size:14px;color:#ffd9a0}
+  .bar{height:14px;background:rgba(255,255,255,.14);border-radius:7px;margin-top:6px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+  .bar>i{display:block;height:100%;width:100%;border-radius:7px;transition:width .15s}
+  #hpfill{background:linear-gradient(90deg,#e63b3b,#ff7a5c)}
+  #stfill{background:linear-gradient(90deg,#2fae5f,#8be04e)}
+  .bar.small{height:9px}
+  #stats{margin-top:7px;font-size:13px;font-weight:700;display:flex;gap:12px;flex-wrap:wrap}
+  #quest{position:absolute;top:10px;left:50%;transform:translateX(-50%);padding:9px 16px;z-index:5;text-align:center;max-width:min(92vw,520px)}
+  #quest .qtitle{font-size:11px;letter-spacing:.22em;color:#ffb45a;font-weight:800}
+  #quest .qtext{font-size:15px;font-weight:700;margin-top:2px}
+  #quest .qprog{font-size:12px;color:#cfe6ff;margin-top:1px}
+  #rightbox{position:absolute;top:10px;right:10px;z-index:5;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  #clock{padding:6px 12px;font-weight:800;font-size:14px}
+  #minimap{border-radius:12px;border:1px solid rgba(255,180,90,.45);background:rgba(10,40,70,.8);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  #pausebtn{cursor:pointer;padding:6px 14px;font-weight:800;font-size:13px;color:#fff}
+  #toast{position:absolute;bottom:118px;left:50%;transform:translateX(-50%) translateY(16px);padding:10px 18px;font-weight:800;font-size:15px;z-index:6;opacity:0;transition:all .3s;pointer-events:none;text-align:center;max-width:92vw}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #dialog{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:min(92vw,560px);padding:12px 16px;z-index:6;display:none}
+  #dialog .who{color:#ffd9a0;font-weight:800;font-size:13px;letter-spacing:.05em}
+  #dialog .what{font-size:15px;margin-top:3px;line-height:1.45}
+  #hint{position:absolute;bottom:10px;left:10px;padding:6px 11px;font-size:12px;z-index:4;color:#d8ecff}
+  .overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(8,20,40,.55),rgba(4,10,24,.88));padding:16px}
+  .card{max-width:620px;width:100%;text-align:center;padding:30px 28px;border-radius:18px;background:rgba(12,22,40,.92);border:1px solid rgba(255,180,90,.55);box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  .card h1{font-size:clamp(30px,6vw,48px);letter-spacing:.04em;background:linear-gradient(180deg,#ffe9bb,#ff9a3c);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card h2{font-size:clamp(24px,5vw,38px);color:#ffd9a0}
+  .card p{margin:12px 0;line-height:1.55;color:#e6f1ff;font-size:15px}
+  .card .controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+  .card .controls span{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700}
+  .bigbtn{cursor:pointer;border:none;border-radius:999px;padding:14px 42px;font-size:18px;font-weight:900;letter-spacing:.05em;color:#2a1503;background:linear-gradient(180deg,#ffc46b,#ff8a2a);box-shadow:0 8px 24px rgba(255,138,42,.45);transition:transform .12s}
+  .bigbtn:hover{transform:scale(1.05)}
+  .hidden{display:none!important}
+  #touch{position:absolute;inset:0;z-index:7;pointer-events:none;display:none}
+  body.touch #touch{display:block}
+  body.touch #hint{display:none}
+  #joy{position:absolute;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);pointer-events:auto}
+  #stick{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(255,180,90,.85);transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .tbtn{position:absolute;width:72px;height:72px;border-radius:50%;background:rgba(255,138,42,.82);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:900;font-size:16px;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+  .tbtn:active{background:rgba(255,180,90,.95)}
+  #btnatk{right:24px;bottom:34px;width:84px;height:84px;font-size:18px}
+  #btne{right:122px;bottom:104px;background:rgba(47,174,95,.85)}
+  @media (max-width:720px){
+    #hud{min-width:158px;padding:8px 10px}
+    #stats{font-size:12px;gap:8px}
+    #quest{top:104px;padding:7px 12px}
+    #quest .qtext{font-size:13px}
+    #minimap{width:118px;height:88px}
+    #dialog{bottom:168px}
+    #toast{bottom:238px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="panel">
+  <div class="name">🔥 EMBERFALL WANDERER</div>
+  <div class="bar"><i id="hpfill"></i></div>
+  <div class="bar small"><i id="stfill"></i></div>
+  <div id="stats">
+    <span>❤️ <b id="hpnum">100</b></span>
+    <span>🔶 <b id="shards">0</b></span>
+    <span>🪙 <b id="coins">0</b></span>
+    <span>⚔️ <b id="kills">0</b></span>
+  </div>
+</div>
+
+<div id="quest" class="panel">
+  <div class="qtitle">QUEST</div>
+  <div class="qtext" id="qtext">Gather Ember Shards</div>
+  <div class="qprog" id="qprog"></div>
+</div>
+
+<div id="rightbox">
+  <div id="clock" class="panel">☀️ Day 1 · 08:00</div>
+  <canvas id="minimap" width="176" height="132"></canvas>
+  <button id="pausebtn" class="panel">⏸ Pause</button>
+</div>
+
+<div id="toast" class="panel"></div>
+<div id="dialog" class="panel"><div class="who" id="dwho"></div><div class="what" id="dwhat"></div></div>
+<div id="hint" class="panel">WASD move · Shift sprint · Space attack · E interact · P pause · M mute</div>
+
+<div id="touch">
+  <div id="joy"><div id="stick"></div></div>
+  <div class="tbtn" id="btnatk">ATK</div>
+  <div class="tbtn" id="btne">E</div>
+</div>
+
+<div class="overlay" id="startscreen">
+  <div class="card">
+    <h1>🔥 EMBERFALL ISLES</h1>
+    <p>An open-world adventure across five islands. The Ember Warden sleeps beneath the central shrine — gather <b>Ember Shards</b>, drive back the monsters, light the <b>three ancient beacons</b>, then face the Warden itself.</p>
+    <p>Visit the villages of Emberfall, Tidehaven and Pinewatch. Talk to villagers to heal. Beware the night: monsters grow faster and stronger after dark.</p>
+    <div class="controls">
+      <span>WASD / Arrows — Move</span><span>Shift — Sprint</span><span>Space / J — Attack</span>
+      <span>E — Talk / Light beacon</span><span>P — Pause</span><span>Touch — Joystick + buttons</span>
+    </div>
+    <button class="bigbtn" id="startbtn">▶ Start Adventure</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endscreen">
+  <div class="card">
+    <h2 id="endtitle">Victory!</h2>
+    <p id="endtext"></p>
+    <p id="endscore" style="font-weight:800;color:#ffd9a0"></p>
+    <button class="bigbtn" id="restartbtn">↻ Play Again</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pausescreen">
+  <div class="card">
+    <h2>⏸ Paused</h2>
+    <p>The isles wait for you, wanderer.</p>
+    <button class="bigbtn" id="resumebtn">▶ Resume</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Emberfall Isles — single-file open world ================= */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const mm = document.getElementById("minimap");
+const mmx = mm.getContext("2d");
+let VW = 0, VH = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = VW * DPR; canvas.height = VH * DPR;
+  canvas.style.width = VW + "px"; canvas.style.height = VH + "px";
+}
+window.addEventListener("resize", resize); resize();
+
+const WORLD_W = 3200, WORLD_H = 2400;
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const dist = (x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
+const angDiff = (a,b)=>{let d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return d;};
+function mulberry32(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rng = mulberry32(20261224);
+
+/* ---- World geography: 5 islands + bridges ---- */
+const ISLANDS = [
+  {x:1600,y:1200,rx:880,ry:640,name:"Emberfall Isle"},
+  {x:660, y:560, rx:520,ry:380,name:"Pinewatch Isle"},
+  {x:2540,y:540, rx:540,ry:380,name:"Tidehaven Isle"},
+  {x:700, y:1860,rx:540,ry:390,name:"Mistral Isle"},
+  {x:2500,y:1860,rx:560,ry:400,name:"Cinder Isle"}
+];
+const BRIDGES = [
+  {x1:1060,y1:820, x2:1240,y2:980},
+  {x1:2140,y1:820, x2:1960,y2:980},
+  {x1:1120,y1:1620,x2:1300,y2:1460},
+  {x1:2080,y1:1620,x2:1900,y2:1460}
+];
+function distToSegment(px,py,s){
+  const dx=s.x2-s.x1, dy=s.y2-s.y1, L2=dx*dx+dy*dy;
+  let t = L2 ? ((px-s.x1)*dx+(py-s.y1)*dy)/L2 : 0; t = clamp(t,0,1);
+  return dist(px,py,s.x1+t*dx,s.y1+t*dy);
+}
+function onBridge(x,y){ return BRIDGES.some(s=>distToSegment(x,y,s)<58); }
+function isLand(x,y){
+  for(const i of ISLANDS){
+    const nx=(x-i.x)/i.rx, ny=(y-i.y)/i.ry;
+    if(nx*nx+ny*ny<=1) return true;
+  }
+  return onBridge(x,y);
+}
+function islandAt(x,y){
+  for(const i of ISLANDS){
+    const nx=(x-i.x)/i.rx, ny=(y-i.y)/i.ry;
+    if(nx*nx+ny*ny<=1) return i.name;
+  }
+  return onBridge(x,y) ? "The Bridges" : "Ember Sea";
+}
+
+const VILLAGES = [
+  {name:"Emberfall Village", x:1600,y:1420, color:"#c9552e"},
+  {name:"Tidehaven",         x:2540,y:620,  color:"#2e7fc9"},
+  {name:"Pinewatch",         x:660, y:640,  color:"#2e9e5b"}
+];
+const SHRINE = {x:1600,y:880};
+const BEACON_SPOTS = [{x:430,y:360},{x:2780,y:340},{x:2680,y:2050}];
+const SHARD_SPOTS = [
+  [1600,1080],[1150,1200],[2050,1250],[900,700],[520,430],[820,760],
+  [2350,420],[2760,700],[2540,300],[520,1700],[880,2050],[700,2050],
+  [2320,1700],[2720,1780]
+];
+const NPC_DEFS = [
+  {name:"Elder Mara",   x:1540,y:1400,color:"#e8b4d8",lines:["The Warden stirs, wanderer. Gather 5 Ember Shards first — they glow orange across the isles.","Light all three beacons and the shrine will open. Come back whenever you need healing."]},
+  {name:"Fisher Bram",  x:1660,y:1460,color:"#9fd8e8",lines:["Bridges beat swimming, trust me. Slimes hate a good sword swing — Space, twice, done.","At night the wolves run faster. I stay by the lanterns after dark."]},
+  {name:"Sailor Ines",  x:2480,y:600, color:"#ffe29f",lines:["Tidehaven's beacon stands north-east of here, past the pines. Press E beside it to light it.","Imps drop coins. Coins buy nothing here, but they sure look heroic."]},
+  {name:"Smith Corin",  x:2600,y:660, color:"#ffb59f",lines:["Your blade is fine. Sprint with Shift when a wolf pack closes in.","Hearts mend wounds. Monsters drop them often enough."]},
+  {name:"Herbalist Wren",x:600,y:620, color:"#b8e8a8",lines:["Pinewatch keeps the north-west beacon. Follow the orange marker on your minimap.","Talk to any of us villagers and we'll patch you up."]},
+  {name:"Scout Tam",    x:730,y:680,  color:"#d8c8ff",lines:["Mistral Isle, south-west, is quiet — good shard hunting. Cinder Isle in the south-east is not.","Eight monsters down, three beacons lit, then the Warden. You've got this."]}
+];
+const ENEMY_TYPES = {
+  slime:{hp:50, speed:72,  dmg:8,  r:19,color:"#58c96b",dark:"#2e7d42",score:30},
+  wolf: {hp:75, speed:128, dmg:12, r:20,color:"#8a8fa3",dark:"#565b6e",score:50},
+  imp:  {hp:46, speed:98,  dmg:10, r:17,color:"#e86a4a",dark:"#a83e24",score:45},
+  boss: {hp:430,speed:88,  dmg:22, r:36,color:"#ff7a2a",dark:"#8f2f05",score:500}
+};
+const ENEMY_SPOTS = [
+  [1250,1050,"slime"],[1950,1050,"wolf"],[1600,650,"imp"],[1100,1400,"wolf"],
+  [2100,1450,"slime"],[900,950,"imp"],[2300,950,"wolf"],[480,760,"slime"],
+  [860,420,"wolf"],[660,330,"imp"],[2740,520,"wolf"],[2330,760,"slime"],
+  [2540,860,"imp"],[460,1960,"wolf"],[940,1760,"slime"],[700,1600,"imp"],
+  [2260,1980,"wolf"],[2620,1640,"imp"],[2500,2120,"slime"],[1400,1750,"wolf"]
+];
+
+/* ---- Static decoration (seeded, generated once) ---- */
+const trees=[], rocks=[], flowers=[], houses=[];
+(function decorate(){
+  const clearOf=(x,y,r)=>{
+    if(dist(x,y,SHRINE.x,SHRINE.y)<r+90) return false;
+    for(const v of VILLAGES) if(dist(x,y,v.x,v.y)<r+150) return false;
+    for(const b of BEACON_SPOTS) if(dist(x,y,b.x,b.y)<r+60) return false;
+    return true;
+  };
+  let guard=0;
+  while(trees.length<340 && guard++<6000){
+    const x=rng()*WORLD_W, y=rng()*WORLD_H;
+    if(isLand(x,y)&&!onBridge(x,y)&&clearOf(x,y,26)) trees.push({x,y,r:15+rng()*9,s:.8+rng()*.55,hue:rng()});
+  }
+  guard=0;
+  while(rocks.length<110 && guard++<4000){
+    const x=rng()*WORLD_W, y=rng()*WORLD_H;
+    if(isLand(x,y)&&!onBridge(x,y)&&clearOf(x,y,20)) rocks.push({x,y,r:11+rng()*13});
+  }
+  guard=0;
+  while(flowers.length<420 && guard++<6000){
+    const x=rng()*WORLD_W, y=rng()*WORLD_H;
+    if(isLand(x,y)&&!onBridge(x,y)) flowers.push({x,y,c:["#ffd166","#ff8fab","#c8b6ff","#ffffff"][Math.floor(rng()*4)]});
+  }
+  for(const v of VILLAGES){
+    const offs=[[-120,-70],[120,-80],[-130,60],[130,55],[0,-140],[-40,130]];
+    for(const [ox,oy] of offs) houses.push({x:v.x+ox,y:v.y+oy,w:74,h:58,color:v.color});
+  }
+})();
+const obstacles = [
+  ...trees.map(t=>({x:t.x,y:t.y,r:t.r*.55})),
+  ...rocks.map(r=>({x:r.x,y:r.y,r:r.r*.8})),
+  ...houses.map(h=>({x:h.x,y:h.y+6,r:42}))
+];
+
+/* ---- Game state ---- */
+let state="start"; // start | playing | paused | won | lost
+let player, enemies, pickups, beacons, npcs, particles, floats;
+let stage, kills, coins, shardsGot, beaconsLit, bossSpawned, score;
+let timeOfDay, dayCount, playTime, shake, dialogTimer, toastTimer, lastIsland;
+const QUESTS = [
+  {text:"Gather Ember Shards across the isles", prog:()=>shardsGot+" / 5 shards"},
+  {text:"Defeat the roaming monsters",          prog:()=>kills+" / 8 defeated"},
+  {text:"Light the 3 ancient beacons (press E)",prog:()=>beaconsLit+" / 3 beacons lit"},
+  {text:"Defeat the Ember Warden at the shrine!",prog:()=>{const b=enemies.find(e=>e.type==="boss");return b?("Warden HP "+Math.max(0,Math.ceil(b.hp))+" / "+b.maxhp):"";}}
+];
+function initGame(){
+  player={x:1600,y:1560,r:17,hp:100,maxhp:100,st:100,face:-Math.PI/2,speed:238,
+          atkCd:0,atkAnim:0,hurtCd:0,walk:0,swim:false};
+  enemies=ENEMY_SPOTS.map(([x,y,type])=>spawnEnemy(x,y,type));
+  pickups=[];
+  for(const [x,y] of SHARD_SPOTS) pickups.push({x,y,kind:"shard",r:15,taken:false,bob:Math.random()*6});
+  let placed=0,guard=0;
+  while(placed<34&&guard++<3000){
+    const x=120+Math.random()*(WORLD_W-240), y=120+Math.random()*(WORLD_H-240);
+    if(isLand(x,y)){pickups.push({x,y,kind:"coin",r:11,taken:false,bob:Math.random()*6});placed++;}
+  }
+  beacons=BEACON_SPOTS.map(b=>({x:b.x,y:b.y,lit:false}));
+  npcs=NPC_DEFS.map(n=>({...n,healCd:0,line:0,bob:Math.random()*6}));
+  particles=[];floats=[];
+  stage=0;kills=0;coins=0;shardsGot=0;beaconsLit=0;bossSpawned=false;score=0;
+  timeOfDay=0.34;dayCount=1;playTime=0;shake=0;dialogTimer=0;lastIsland="";
+  updateQuestUI();updateHUD();
+}
+function spawnEnemy(x,y,type){
+  const t=ENEMY_TYPES[type];
+  return {x,y,homeX:x,homeY:y,type,r:t.r,hp:t.hp,maxhp:t.hp,speed:t.speed,dmg:t.dmg,
+          color:t.color,dark:t.dark,score:t.score,vx:0,vy:0,atkCd:0,flash:0,wanderT:Math.random()*3,wx:x,wy:y,walk:Math.random()*6};
+}
+
+/* ---- Sound (procedural, no assets) ---- */
+let audioCtx=null, muted=false;
+function beep(freq,dur,type,vol,slide){
+  if(muted) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain(), t=audioCtx.currentTime;
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t);
+    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
+    g.gain.setValueAtTime(vol||0.12,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+  }catch(e){/* audio unavailable */}
+}
+const sfx={
+  swing:()=>beep(620,.09,"triangle",.06,-420),
+  hit:()=>beep(180,.1,"square",.09,-90),
+  hurt:()=>beep(140,.16,"sawtooth",.11,-60),
+  shard:()=>{beep(880,.12,"sine",.12);setTimeout(()=>beep(1320,.16,"sine",.12),70);},
+  coin:()=>beep(1180,.09,"sine",.09,500),
+  heart:()=>beep(520,.18,"sine",.11,260),
+  beacon:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.28,"triangle",.13),i*110));},
+  quest:()=>{[659,880,1174].forEach((f,i)=>setTimeout(()=>beep(f,.22,"triangle",.12),i*100));},
+  boss:()=>beep(98,.7,"sawtooth",.16,60),
+  win:()=>{[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>beep(f,.35,"triangle",.14),i*140));},
+  lose:()=>{[392,330,262,196].forEach((f,i)=>setTimeout(()=>beep(f,.35,"triangle",.13),i*170));}
+};
+
+/* ---- Input ---- */
+const keys={};
+window.addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase(); keys[k]=true;
+  if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) e.preventDefault();
+  if(state==="playing"){
+    if(k===" "||k==="j") attack();
+    if(k==="e") interact();
+    if(k==="p"||k==="escape") pauseGame(true);
+    if(k==="m"){muted=!muted;toast(muted?"🔇 Sound off":"🔊 Sound on");}
+  }else if(state==="paused"&&(k==="p"||k==="escape"||k==="enter")) pauseGame(false);
+  else if((state==="won"||state==="lost")&&k==="enter") restart();
+  else if(state==="start"&&k==="enter") startGame();
+});
+window.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
+
+if("ontouchstart" in window) document.body.classList.add("touch");
+const joy={active:false,id:null,dx:0,dy:0,mag:0};
+const joyEl=document.getElementById("joy"), stickEl=document.getElementById("stick");
+function joyMove(e){
+  const r=joyEl.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+  let dx=e.clientX-cx, dy=e.clientY-cy;
+  const d=Math.hypot(dx,dy), max=r.width/2-8;
+  if(d>max){dx=dx/d*max;dy=dy/d*max;}
+  stickEl.style.transform=`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joy.dx=dx/max; joy.dy=dy/max; joy.mag=Math.min(1,d/max);
+}
+joyEl.addEventListener("pointerdown",e=>{joy.active=true;joy.id=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e);});
+joyEl.addEventListener("pointermove",e=>{if(joy.active&&e.pointerId===joy.id)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId===joy.id){joy.active=false;joy.dx=joy.dy=joy.mag=0;stickEl.style.transform="translate(-50%,-50%)";}};
+joyEl.addEventListener("pointerup",joyEnd); joyEl.addEventListener("pointercancel",joyEnd);
+document.getElementById("btnatk").addEventListener("pointerdown",e=>{e.preventDefault();if(state==="playing")attack();});
+document.getElementById("btne").addEventListener("pointerdown",e=>{e.preventDefault();if(state==="playing")interact();});
+
+/* ---- UI helpers ---- */
+const $=id=>document.getElementById(id);
+function toast(msg,ms){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),ms||2600);
+}
+function showDialog(who,what){
+  $("dwho").textContent=who; $("dwhat").textContent=what;
+  $("dialog").style.display="block"; dialogTimer=4.2;
+}
+function updateQuestUI(){
+  if(stage<QUESTS.length){$("qtext").textContent=QUESTS[stage].text;$("qprog").textContent=QUESTS[stage].prog();}
+}
+function updateHUD(){
+  $("hpfill").style.width=clamp(player.hp/player.maxhp*100,0,100)+"%";
+  $("stfill").style.width=clamp(player.st,0,100)+"%";
+  $("hpnum").textContent=Math.max(0,Math.ceil(player.hp));
+  $("shards").textContent=shardsGot; $("coins").textContent=coins; $("kills").textContent=kills;
+  const hours=timeOfDay*24, hh=Math.floor(hours), mmn=Math.floor((hours-hh)*60);
+  const icon=(hours>=6&&hours<18)?"☀️":(hours>=18&&hours<20)?"🌇":"🌙";
+  $("clock").textContent=`${icon} Day ${dayCount} · ${String(hh).padStart(2,"0")}:${String(mmn).padStart(2,"0")}`;
+}
+function nightFactor(){ // 0 = full day, 1 = deep night
+  const h=timeOfDay*24;
+  if(h>=7&&h<=17) return 0;
+  if(h>17&&h<20) return (h-17)/3;
+  if(h>=20||h<5) return 1;
+  return 1-(h-5)/2;
+}
+
+/* ---- Combat & interaction ---- */
+function burst(x,y,color,n,speed){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, s=(0.3+Math.random()*0.7)*(speed||160);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.45+Math.random()*.4,max:.85,color,r:2+Math.random()*3.5});
+  }
+}
+function floatText(x,y,text,color){floats.push({x,y,text,color:color||"#fff",life:1.1});}
+function attack(){
+  if(player.atkCd>0) return;
+  player.atkCd=0.34; player.atkAnim=0.22; sfx.swing();
+  const range=86;
+  for(const e of enemies){
+    const d=dist(player.x,player.y,e.x,e.y);
+    if(d<range+e.r){
+      const a=Math.atan2(e.y-player.y,e.x-player.x);
+      if(Math.abs(angDiff(a,player.face))<1.25||d<40){
+        hurtEnemy(e,34,a);
+      }
+    }
+  }
+}
+function hurtEnemy(e,dmg,angle){
+  e.hp-=dmg; e.flash=0.14;
+  const kb=e.type==="boss"?70:300;
+  e.vx+=Math.cos(angle)*kb; e.vy+=Math.sin(angle)*kb;
+  burst(e.x,e.y,e.color,7,180); floatText(e.x,e.y-e.r-8,"-"+dmg,"#ffd166"); sfx.hit();
+  if(e.hp<=0) killEnemy(e);
+}
+function killEnemy(e){
+  e.dead=true; kills++; score+=e.score;
+  burst(e.x,e.y,e.color,26,240); burst(e.x,e.y,"#ffd166",12,180);
+  floatText(e.x,e.y-30,"+"+e.score,"#ffe29f");
+  if(e.type==="boss"){ winGame(); return; }
+  const roll=Math.random();
+  if(roll<0.38) pickups.push({x:e.x,y:e.y,kind:"heart",r:12,taken:false,bob:0});
+  else if(roll<0.75) pickups.push({x:e.x+14,y:e.y+8,kind:"coin",r:11,taken:false,bob:0});
+  checkStage(); updateHUD();
+}
+function hurtPlayer(dmg){
+  if(player.hurtCd>0||state!=="playing") return;
+  player.hp-=dmg; player.hurtCd=0.55; shake=Math.max(shake,7);
+  burst(player.x,player.y,"#ff5c5c",10,200);
+  floatText(player.x,player.y-30,"-"+Math.round(dmg),"#ff8a8a"); sfx.hurt();
+  updateHUD();
+  if(player.hp<=0){player.hp=0;loseGame();}
+}
+function interact(){
+  let best=null,bd=1e9;
+  for(const b of beacons){const d=dist(player.x,player.y,b.x,b.y);if(d<95&&d<bd){bd=d;best={kind:"beacon",o:b};}}
+  for(const n of npcs){const d=dist(player.x,player.y,n.x,n.y);if(d<80&&d<bd){bd=d;best={kind:"npc",o:n};}}
+  if(!best){toast("Nothing to interact with here — find a villager or a beacon.");return;}
+  if(best.kind==="beacon"){
+    const b=best.o;
+    if(b.lit){toast("🔥 This beacon already burns bright.");return;}
+    b.lit=true; beaconsLit++; score+=150;
+    burst(b.x,b.y-40,"#ff9a3c",46,260); burst(b.x,b.y-40,"#ffd166",26,190);
+    shake=Math.max(shake,5); sfx.beacon();
+    toast(`🔥 Beacon lit! ${beaconsLit} / 3`);
+    checkStage();
+  }else{
+    const n=best.o;
+    showDialog("💬 "+n.name,n.lines[n.line%n.lines.length]); n.line++;
+    if(n.healCd<=0&&player.hp<player.maxhp){
+      const heal=Math.min(35,player.maxhp-player.hp);
+      player.hp+=heal; n.healCd=25;
+      floatText(player.x,player.y-34,"+"+Math.round(heal)+" HP","#8be04e");
+      burst(player.x,player.y,"#8be04e",14,140); sfx.heart(); updateHUD();
+    }
+  }
+}
+function checkStage(){
+  let advanced=false;
+  if(stage===0&&shardsGot>=5){stage=1;advanced=true;toast("✅ Quest complete! Now defeat 8 monsters.",3400);}
+  if(stage===1&&kills>=8){stage=2;advanced=true;toast("✅ Quest complete! Light the 3 ancient beacons.",3400);}
+  if(stage===2&&beaconsLit>=3){
+    stage=3;advanced=true;
+    if(!bossSpawned){
+      bossSpawned=true;
+      enemies.push(spawnEnemy(SHRINE.x,SHRINE.y,"boss"));
+      toast("👹 The Ember Warden awakens at the central shrine!",4200);
+      sfx.boss(); shake=Math.max(shake,12);
+    }
+  }
+  if(advanced&&stage<3) sfx.quest();
+  updateQuestUI();
+}
+
+/* ---- Flow ---- */
+function startGame(){
+  initGame(); state="playing";
+  $("startscreen").classList.add("hidden");
+  $("endscreen").classList.add("hidden");
+  beep(660,.15,"triangle",.1);
+  toast("🔶 Gather 5 Ember Shards — follow the orange dots on the minimap!",3800);
+}
+function restart(){ $("endscreen").classList.add("hidden"); startGame(); }
+function pauseGame(on){
+  if(on&&state==="playing"){state="paused";$("pausescreen").classList.remove("hidden");}
+  else if(!on&&state==="paused"){state="playing";$("pausescreen").classList.add("hidden");}
+}
+function finalScore(){return score+shardsGot*40+coins*15+Math.round(player.hp)*2;}
+function winGame(){
+  state="won"; sfx.win();
+  burst(player.x,player.y,"#ffd166",80,340); burst(player.x,player.y,"#ff9a3c",60,260);
+  const mins=Math.floor(playTime/60), secs=Math.floor(playTime%60);
+  $("endtitle").textContent="🏆 Victory — The Isles Are Free!";
+  $("endtext").textContent=`The Ember Warden crumbles into ash and the beacons burn on. You finished in ${mins}m ${String(secs).padStart(2,"0")}s on day ${dayCount}, with ${shardsGot} shards, ${coins} coins and ${kills} monsters defeated.`;
+  $("endscore").textContent="Final score: "+finalScore();
+  setTimeout(()=>$("endscreen").classList.remove("hidden"),900);
+}
+function loseGame(){
+  state="lost"; sfx.lose(); shake=14;
+  burst(player.x,player.y,"#ff5c5c",50,280);
+  $("endtitle").textContent="💀 The Embers Fade…";
+  $("endtext").textContent=`You fell on day ${dayCount} with ${shardsGot} shards gathered, ${beaconsLit} beacons lit and ${kills} monsters defeated. The villagers will tell your story — try again, wanderer.`;
+  $("endscore").textContent="Score: "+finalScore();
+  setTimeout(()=>$("endscreen").classList.remove("hidden"),900);
+}
+$("startbtn").addEventListener("click",startGame);
+$("restartbtn").addEventListener("click",restart);
+$("resumebtn").addEventListener("click",()=>pauseGame(false));
+$("pausebtn").addEventListener("click",()=>{if(state==="playing")pauseGame(true);else if(state==="paused")pauseGame(false);});
+
+/* ---- Update ---- */
+function collideObstacles(o){
+  for(const ob of obstacles){
+    const d=dist(o.x,o.y,ob.x,ob.y), min=o.r+ob.r;
+    if(d>0&&d<min){o.x=ob.x+(o.x-ob.x)/d*min;o.y=ob.y+(o.y-ob.y)/d*min;}
+  }
+  o.x=clamp(o.x,o.r,WORLD_W-o.r); o.y=clamp(o.y,o.r,WORLD_H-o.r);
+}
+function update(dt){
+  playTime+=dt;
+  const prevDay=timeOfDay;
+  timeOfDay+=dt/240; // full day = 4 minutes
+  if(timeOfDay>=1){timeOfDay-=1;dayCount++;toast("🌅 Day "+dayCount+" dawns over the Emberfall Isles.");}
+  if(prevDay<0.79&&timeOfDay>=0.79) toast("🌙 Night falls — monsters grow faster and stronger!");
+  const night=nightFactor();
+
+  /* player movement */
+  let ix=0,iy=0;
+  if(keys["a"]||keys["arrowleft"])ix-=1;
+  if(keys["d"]||keys["arrowright"])ix+=1;
+  if(keys["w"]||keys["arrowup"])iy-=1;
+  if(keys["s"]||keys["arrowdown"])iy+=1;
+  if(joy.active&&joy.mag>0.12){ix=joy.dx;iy=joy.dy;}
+  const mag=Math.hypot(ix,iy);
+  player.swim=!isLand(player.x,player.y);
+  const wantSprint=(keys["shift"]||joy.mag>0.92)&&mag>0.1&&!player.swim;
+  let speed=player.speed;
+  if(wantSprint&&player.st>1){speed*=1.45;player.st=Math.max(0,player.st-30*dt);}
+  else player.st=Math.min(100,player.st+20*dt);
+  if(player.swim)speed*=0.45;
+  if(mag>0.1){
+    const n=Math.max(1,mag);
+    player.x+=ix/n*speed*dt; player.y+=iy/n*speed*dt;
+    player.face=Math.atan2(iy,ix); player.walk+=dt*(wantSprint?13:9);
+  }
+  collideObstacles(player);
+  player.atkCd=Math.max(0,player.atkCd-dt);
+  player.atkAnim=Math.max(0,player.atkAnim-dt);
+  player.hurtCd=Math.max(0,player.hurtCd-dt);
+  const here=islandAt(player.x,player.y);
+  if(here!==lastIsland){if(lastIsland)toast("📍 "+here,1800);lastIsland=here;}
+
+  /* pickups */
+  for(const p of pickups){
+    if(p.taken)continue;
+    if(dist(player.x,player.y,p.x,p.y)<player.r+p.r+6){
+      p.taken=true;
+      if(p.kind==="shard"){shardsGot++;score+=40;sfx.shard();burst(p.x,p.y,"#ff9a3c",18,190);
+        floatText(p.x,p.y-22,"🔶 Ember Shard "+shardsGot,"#ffb45a");checkStage();}
+      else if(p.kind==="coin"){coins++;score+=15;sfx.coin();floatText(p.x,p.y-18,"🪙 +1","#ffe29f");}
+      else if(p.kind==="heart"){const h=Math.min(30,player.maxhp-player.hp);player.hp+=h;sfx.heart();
+        floatText(p.x,p.y-20,"❤️ +"+Math.round(h),"#ff8fab");burst(p.x,p.y,"#ff8fab",12,140);}
+      updateHUD();
+    }
+  }
+
+  /* enemies */
+  for(const e of enemies){
+    if(e.dead)continue;
+    e.flash=Math.max(0,e.flash-dt); e.atkCd=Math.max(0,e.atkCd-dt);
+    const d=dist(e.x,e.y,player.x,player.y);
+    const aggro=e.type==="boss"?900:430;
+    let mx=0,my=0;
+    if(d<aggro&&d>e.r+player.r-4){
+      mx=(player.x-e.x)/d; my=(player.y-e.y)/d;
+    }else if(d>=aggro){
+      e.wanderT-=dt;
+      if(e.wanderT<=0){e.wanderT=2+Math.random()*2.5;
+        e.wx=e.homeX+(Math.random()-0.5)*260; e.wy=e.homeY+(Math.random()-0.5)*260;}
+      const wd=dist(e.x,e.y,e.wx,e.wy);
+      if(wd>14){mx=(e.wx-e.x)/wd*0.35;my=(e.wy-e.y)/wd*0.35;}
+    }
+    const es=e.speed*(1+night*0.35)*(isLand(e.x,e.y)?1:0.5);
+    e.x+=(mx*es+e.vx)*dt; e.y+=(my*es+e.vy)*dt;
+    e.vx*=Math.pow(0.0018,dt); e.vy*=Math.pow(0.0018,dt);
+    if(mx||my)e.walk+=dt*9;
+    collideObstacles(e);
+    if(d<e.r+player.r+8&&e.atkCd<=0){
+      e.atkCd=e.type==="imp"?0.7:0.95;
+      hurtPlayer(e.dmg*(1+night*0.5));
+      player.x+=(player.x-e.x)/(d||1)*16; player.y+=(player.y-e.y)/(d||1)*16;
+    }
+    if(e.type==="boss"&&Math.random()<dt*14)
+      particles.push({x:e.x+(Math.random()-0.5)*50,y:e.y-10,vx:0,vy:-70-Math.random()*60,life:.7,max:.7,color:"#ff9a3c",r:3.5});
+  }
+  enemies=enemies.filter(e=>!e.dead);
+  for(const n of npcs)n.healCd=Math.max(0,n.healCd-dt);
+  for(const b of beacons)if(b.lit&&Math.random()<dt*10)
+    particles.push({x:b.x+(Math.random()-0.5)*22,y:b.y-52,vx:(Math.random()-0.5)*24,vy:-80-Math.random()*70,life:.8,max:.8,color:Math.random()<0.5?"#ff9a3c":"#ffd166",r:3});
+  updateFx(dt);
+  if(dialogTimer>0){dialogTimer-=dt;if(dialogTimer<=0)$("dialog").style.display="none";}
+  if(stage===3)updateQuestUI();
+  updateHUD();
+}
+function updateFx(dt){
+  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.94;p.vy*=0.94;p.life-=dt;}
+  particles=particles.filter(p=>p.life>0);
+  for(const f of floats){f.y-=42*dt;f.life-=dt;}
+  floats=floats.filter(f=>f.life>0);
+  shake=Math.max(0,shake-42*dt);
+}
+
+/* ---- Drawing ---- */
+function drawWorld(now){
+  const camX=clamp(player.x-VW/2,0,Math.max(0,WORLD_W-VW));
+  const camY=clamp(player.y-VH/2,0,Math.max(0,WORLD_H-VH));
+  const shx=(Math.random()-0.5)*shake, shy=(Math.random()-0.5)*shake;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  /* water */
+  const wg=ctx.createLinearGradient(0,0,0,VH);
+  wg.addColorStop(0,"#14608f");wg.addColorStop(1,"#0b3d63");
+  ctx.fillStyle=wg;ctx.fillRect(0,0,VW,VH);
+  ctx.strokeStyle="rgba(255,255,255,.16)";ctx.lineWidth=2;
+  const step=92, off=(now*14)%step;
+  for(let x=-step;x<VW+step;x+=step)for(let y=-step;y<VH+step;y+=step){
+    const wx=x+((Math.floor((y+camY)/step)%2)?step/2:0);
+    ctx.beginPath();ctx.arc(wx+off*0.4,y+((x*7)%23),13,Math.PI*1.08,Math.PI*1.72);ctx.stroke();
+  }
+  ctx.save();ctx.translate(-camX+shx,-camY+shy);
+  const vx0=camX-90,vy0=camY-90,vx1=camX+VW+90,vy1=camY+VH+90;
+  const vis=(x,y)=>x>vx0&&x<vx1&&y>vy0&&y<vy1;
+
+  /* islands: sand rim + grass */
+  for(const i of ISLANDS){
+    if(!vis(i.x,i.y)&&dist(i.x,i.y,player.x,player.y)>1600)continue;
+    ctx.fillStyle="#e8cf96";ctx.beginPath();ctx.ellipse(i.x,i.y,i.rx,i.ry,0,0,Math.PI*2);ctx.fill();
+    const g=ctx.createRadialGradient(i.x,i.y,60,i.x,i.y,i.rx);
+    g.addColorStop(0,"#79c25e");g.addColorStop(0.75,"#5da84c");g.addColorStop(1,"#4c9440");
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(i.x,i.y,i.rx*0.93,i.ry*0.91,0,0,Math.PI*2);ctx.fill();
+  }
+  /* bridges */
+  for(const s of BRIDGES){
+    const a=Math.atan2(s.y2-s.y1,s.x2-s.x1), len=dist(s.x1,s.y1,s.x2,s.y2);
+    ctx.save();ctx.translate(s.x1,s.y1);ctx.rotate(a);
+    ctx.fillStyle="#9a6a3f";ctx.fillRect(0,-52,len,104);
+    ctx.fillStyle="#b07f4e";
+    for(let x=4;x<len-8;x+=34)ctx.fillRect(x,-52,26,104);
+    ctx.fillStyle="#6e4a28";ctx.fillRect(0,-58,len,9);ctx.fillRect(0,49,len,9);
+    ctx.restore();
+  }
+  /* village ground + shrine */
+  for(const v of VILLAGES){
+    ctx.fillStyle="rgba(222,196,140,.75)";
+    ctx.beginPath();ctx.ellipse(v.x,v.y,215,165,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle="#8d8fa3";ctx.beginPath();ctx.ellipse(SHRINE.x,SHRINE.y,150,105,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#a9abc0";ctx.beginPath();ctx.ellipse(SHRINE.x,SHRINE.y,118,80,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=bossSpawned?"#ff7a2a":"#6e7086";ctx.lineWidth=5;
+  ctx.beginPath();ctx.ellipse(SHRINE.x,SHRINE.y,86,56,0,0,Math.PI*2);ctx.stroke();
+  for(let i=0;i<6;i++){
+    const a=i/6*Math.PI*2, px=SHRINE.x+Math.cos(a)*118, py=SHRINE.y+Math.sin(a)*78;
+    ctx.fillStyle="#76788e";ctx.fillRect(px-9,py-44,18,48);
+    ctx.fillStyle=bossSpawned?"#ffb45a":"#9a9cb2";ctx.beginPath();ctx.arc(px,py-50,7,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle="rgba(255,255,255,.85)";ctx.font="800 15px sans-serif";ctx.textAlign="center";
+  ctx.fillText("⛩ Ember Shrine",SHRINE.x,SHRINE.y+128);
+  for(const v of VILLAGES){
+    ctx.fillStyle="rgba(60,40,20,.85)";ctx.font="800 17px sans-serif";
+    ctx.fillText("🏘 "+v.name,v.x,v.y-196);
+  }
+  /* flowers */
+  for(const f of flowers){if(!vis(f.x,f.y))continue;ctx.fillStyle=f.c;ctx.beginPath();ctx.arc(f.x,f.y,3,0,Math.PI*2);ctx.fill();}
+
+  /* pickups */
+  for(const p of pickups){
+    if(p.taken||!vis(p.x,p.y))continue;
+    const bobY=Math.sin(now*3.2+p.bob)*4;
+    ctx.fillStyle="rgba(0,0,0,.22)";ctx.beginPath();ctx.ellipse(p.x,p.y+12,11,4.5,0,0,Math.PI*2);ctx.fill();
+    if(p.kind==="shard"){
+      const glow=ctx.createRadialGradient(p.x,p.y+bobY,2,p.x,p.y+bobY,34);
+      glow.addColorStop(0,"rgba(255,170,60,.75)");glow.addColorStop(1,"rgba(255,140,0,0)");
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y+bobY,34,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#ff8a2a";ctx.beginPath();
+      ctx.moveTo(p.x,p.y-19+bobY);ctx.lineTo(p.x+11,p.y+bobY);ctx.lineTo(p.x,p.y+17+bobY);ctx.lineTo(p.x-11,p.y+bobY);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#ffd166";ctx.beginPath();
+      ctx.moveTo(p.x,p.y-19+bobY);ctx.lineTo(p.x+5,p.y+bobY);ctx.lineTo(p.x,p.y+8+bobY);ctx.lineTo(p.x-5,p.y+bobY);ctx.closePath();ctx.fill();
+    }else if(p.kind==="coin"){
+      ctx.fillStyle="#f7c948";ctx.beginPath();ctx.arc(p.x,p.y+bobY,9,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#b8860b";ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle="#b8860b";ctx.font="900 10px sans-serif";ctx.fillText("¢",p.x,p.y+bobY+3.5);
+    }else{
+      ctx.font="22px sans-serif";ctx.fillText("❤️",p.x,p.y+bobY+7);
+    }
+  }
+
+  /* y-sorted entities */
+  const drawables=[];
+  for(const t of trees)if(vis(t.x,t.y))drawables.push({y:t.y,f:()=>drawTree(t)});
+  for(const r of rocks)if(vis(r.x,r.y))drawables.push({y:r.y,f:()=>drawRock(r)});
+  for(const h of houses)if(vis(h.x,h.y))drawables.push({y:h.y+30,f:()=>drawHouse(h)});
+  for(const b of beacons)if(vis(b.x,b.y))drawables.push({y:b.y,f:()=>drawBeacon(b,now)});
+  for(const n of npcs)if(vis(n.x,n.y))drawables.push({y:n.y,f:()=>drawNPC(n,now)});
+  for(const e of enemies)if(vis(e.x,e.y))drawables.push({y:e.y,f:()=>drawEnemy(e,now)});
+  drawables.push({y:player.y,f:()=>drawPlayer(now)});
+  drawables.sort((a,b)=>a.y-b.y);
+  for(const d of drawables)d.f();
+
+  /* interact prompt */
+  if(state==="playing"){
+    let prompt=null;
+    for(const b of beacons)if(!b.lit&&dist(player.x,player.y,b.x,b.y)<95)prompt="Press E to light the beacon 🔥";
+    if(!prompt)for(const n of npcs)if(dist(player.x,player.y,n.x,n.y)<80)prompt="Press E to talk to "+n.name;
+    if(prompt){
+      ctx.font="800 15px sans-serif";
+      const w=ctx.measureText(prompt).width+26;
+      ctx.fillStyle="rgba(10,18,32,.82)";
+      roundRect(player.x-w/2,player.y-72,w,30,9);ctx.fill();
+      ctx.fillStyle="#ffd9a0";ctx.fillText(prompt,player.x,player.y-52);
+    }
+  }
+  /* particles & floating text */
+  for(const p of particles){
+    ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;ctx.font="900 16px sans-serif";
+  for(const f of floats){
+    ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.strokeStyle="rgba(0,0,0,.65)";ctx.lineWidth=3;ctx.strokeText(f.text,f.x,f.y);
+    ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+
+  /* day/night tint + vignette */
+  const night=nightFactor();
+  if(night>0.02){
+    ctx.fillStyle=`rgba(8,14,48,${night*0.42})`;ctx.fillRect(0,0,VW,VH);
+    const px=player.x-camX, py=player.y-camY;
+    const lg=ctx.createRadialGradient(px,py,40,px,py,300);
+    lg.addColorStop(0,`rgba(255,190,100,${night*0.30})`);lg.addColorStop(1,"rgba(255,190,100,0)");
+    ctx.fillStyle=lg;ctx.fillRect(0,0,VW,VH);
+  }
+  const vg=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*0.42,VW/2,VH/2,Math.max(VW,VH)*0.75);
+  vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.30)");
+  ctx.fillStyle=vg;ctx.fillRect(0,0,VW,VH);
+  if(player.hurtCd>0.32&&state==="playing"){
+    ctx.fillStyle="rgba(220,40,40,.16)";ctx.fillRect(0,0,VW,VH);
+  }
+  drawMinimap(now);
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function shadow(x,y,rx){ctx.fillStyle="rgba(0,0,0,.24)";ctx.beginPath();ctx.ellipse(x,y,rx,rx*0.36,0,0,Math.PI*2);ctx.fill();}
+function drawTree(t){
+  shadow(t.x,t.y+4,t.r);
+  ctx.fillStyle="#6e4a28";ctx.fillRect(t.x-4,t.y-12*t.s,8,16*t.s);
+  const greens=t.hue<0.5?["#2e7d42","#3da354","#57c96b"]:["#1f6e4a","#2e9e5b","#45b878"];
+  ctx.fillStyle=greens[0];ctx.beginPath();ctx.arc(t.x,t.y-24*t.s,t.r*1.25,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=greens[1];ctx.beginPath();ctx.arc(t.x-t.r*0.4,t.y-32*t.s,t.r*0.9,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=greens[2];ctx.beginPath();ctx.arc(t.x+t.r*0.35,t.y-38*t.s,t.r*0.62,0,Math.PI*2);ctx.fill();
+}
+function drawRock(r){
+  shadow(r.x,r.y+3,r.r);
+  ctx.fillStyle="#8d8fa3";ctx.beginPath();
+  ctx.moveTo(r.x-r.r,r.y+r.r*0.5);ctx.lineTo(r.x-r.r*0.5,r.y-r.r*0.7);
+  ctx.lineTo(r.x+r.r*0.4,r.y-r.r);ctx.lineTo(r.x+r.r,r.y+r.r*0.4);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#a9abc0";ctx.beginPath();
+  ctx.moveTo(r.x-r.r*0.5,r.y-r.r*0.7);ctx.lineTo(r.x+r.r*0.4,r.y-r.r);
+  ctx.lineTo(r.x+r.r*0.3,r.y);ctx.lineTo(r.x-r.r*0.3,r.y);ctx.closePath();ctx.fill();
+}
+function drawHouse(h){
+  shadow(h.x,h.y+34,52);
+  ctx.fillStyle="#f2e2c4";ctx.fillRect(h.x-h.w/2,h.y-h.h/2,h.w,h.h);
+  ctx.strokeStyle="rgba(120,85,45,.5)";ctx.lineWidth=2;ctx.strokeRect(h.x-h.w/2,h.y-h.h/2,h.w,h.h);
+  ctx.fillStyle=h.color;ctx.beginPath();
+  ctx.moveTo(h.x-h.w/2-12,h.y-h.h/2+4);ctx.lineTo(h.x,h.y-h.h/2-38);ctx.lineTo(h.x+h.w/2+12,h.y-h.h/2+4);ctx.closePath();ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,.18)";ctx.beginPath();
+  ctx.moveTo(h.x,h.y-h.h/2-38);ctx.lineTo(h.x+h.w/2+12,h.y-h.h/2+4);ctx.lineTo(h.x,h.y-h.h/2+4);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#6e4a28";ctx.fillRect(h.x-10,h.y+2,20,27);
+  ctx.fillStyle="#ffd166";ctx.fillRect(h.x-30,h.y-14,15,15);ctx.fillRect(h.x+15,h.y-14,15,15);
+  ctx.strokeStyle="#6e4a28";ctx.lineWidth=2;
+  ctx.strokeRect(h.x-30,h.y-14,15,15);ctx.strokeRect(h.x+15,h.y-14,15,15);
+}
+function drawBeacon(b,now){
+  shadow(b.x,b.y+6,30);
+  if(b.lit){
+    const glow=ctx.createRadialGradient(b.x,b.y-58,4,b.x,b.y-58,120);
+    glow.addColorStop(0,"rgba(255,180,80,.65)");glow.addColorStop(1,"rgba(255,140,0,0)");
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(b.x,b.y-58,120,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle="#76788e";ctx.beginPath();
+  ctx.moveTo(b.x-26,b.y+8);ctx.lineTo(b.x-13,b.y-46);ctx.lineTo(b.x+13,b.y-46);ctx.lineTo(b.x+26,b.y+8);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#8d8fa3";ctx.fillRect(b.x-20,b.y-58,40,14);
+  if(b.lit){
+    const fl=1+Math.sin(now*11+b.x)*0.14;
+    ctx.fillStyle="#ff7a2a";ctx.beginPath();ctx.ellipse(b.x,b.y-76,15*fl,26*fl,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#ffd166";ctx.beginPath();ctx.ellipse(b.x,b.y-70,8*fl,16*fl,0,0,Math.PI*2);ctx.fill();
+  }else{
+    ctx.fillStyle="#4a4c5e";ctx.beginPath();ctx.ellipse(b.x,b.y-64,9,7,0,0,Math.PI*2);ctx.fill();
+    ctx.font="900 20px sans-serif";ctx.fillStyle="#ffd166";
+    ctx.fillText("!",b.x,b.y-88+Math.sin(now*3.4)*4);
+  }
+}
+function drawFigure(x,y,color,face,walk,bob){
+  shadow(x,y+16,17);
+  const step=Math.sin(walk)*5;
+  ctx.strokeStyle="#3a3f52";ctx.lineWidth=6;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(x-4,y+6+bob);ctx.lineTo(x-4+step*0.5,y+17);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+4,y+6+bob);ctx.lineTo(x+4-step*0.5,y+17);ctx.stroke();
+  ctx.fillStyle=color;roundRect(x-13,y-14+bob,26,24,9);ctx.fill();
+  ctx.fillStyle="#f2c79b";ctx.beginPath();ctx.arc(x,y-24+bob,11,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="rgba(60,38,20,.9)";ctx.beginPath();ctx.arc(x,y-28+bob,11,Math.PI,Math.PI*2);ctx.fill();
+  const ex=Math.cos(face)*3.5, ey=Math.sin(face)*2;
+  ctx.fillStyle="#222";ctx.beginPath();
+  ctx.arc(x-4+ex,y-23+bob+ey,1.8,0,Math.PI*2);ctx.arc(x+4+ex,y-23+bob+ey,1.8,0,Math.PI*2);ctx.fill();
+}
+function drawNPC(n,now){
+  drawFigure(n.x,n.y,n.color,Math.PI/2,0,Math.sin(now*2.2+n.bob)*1.6);
+  ctx.font="800 12px sans-serif";
+  const w=ctx.measureText(n.name).width+14;
+  ctx.fillStyle="rgba(10,18,32,.66)";roundRect(n.x-w/2,n.y-58,w,19,8);ctx.fill();
+  ctx.fillStyle="#fff";ctx.fillText(n.name,n.x,n.y-45);
+  if(n.healCd<=0&&player.hp<player.maxhp*0.75){
+    ctx.font="14px sans-serif";ctx.fillText("💚",n.x+16,n.y-46+Math.sin(now*3.4+n.bob)*3);
+  }
+}
+function drawPlayer(now){
+  if(player.hurtCd>0&&Math.floor(now*18)%2===0)ctx.globalAlpha=0.45;
+  const bob=player.swim?Math.sin(now*5)*3:Math.abs(Math.sin(player.walk))*2.4;
+  drawFigure(player.x,player.y,"#ff8a2a",player.face,player.walk,-bob);
+  /* sword */
+  const swing=player.atkAnim>0?(0.22-player.atkAnim)/0.22:0;
+  const sa=player.face-1.15+swing*2.3;
+  const hx=player.x+Math.cos(player.face)*14, hy=player.y-4+Math.sin(player.face)*8;
+  if(player.atkAnim>0){
+    ctx.strokeStyle="rgba(255,220,150,.55)";ctx.lineWidth=13;ctx.lineCap="round";
+    ctx.beginPath();ctx.arc(player.x,player.y-4,58,player.face-1.15,sa);ctx.stroke();
+  }
+  ctx.strokeStyle="#dfe6f2";ctx.lineWidth=5;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(hx,hy);
+  ctx.lineTo(hx+Math.cos(player.atkAnim>0?sa:player.face+0.5)*34,
+             hy+Math.sin(player.atkAnim>0?sa:player.face+0.5)*34);ctx.stroke();
+  ctx.strokeStyle="#8a5a2b";ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(hx-Math.cos(player.face)*5,hy-Math.sin(player.face)*5);ctx.lineTo(hx,hy);ctx.stroke();
+  if(player.swim){
+    ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(player.x,player.y+12,24+Math.sin(now*5)*4,8,0,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function drawEnemy(e,now){
+  shadow(e.x,e.y+e.r*0.8,e.r);
+  const body=e.flash>0?"#ffffff":e.color;
+  const squash=1+Math.sin(e.walk*1.6)*0.07;
+  if(e.type==="slime"){
+    ctx.fillStyle=body;ctx.beginPath();
+    ctx.ellipse(e.x,e.y,e.r*1.08,e.r*0.88*squash,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.4)";ctx.beginPath();
+    ctx.ellipse(e.x-e.r*0.35,e.y-e.r*0.4,e.r*0.32,e.r*0.2,-0.6,0,Math.PI*2);ctx.fill();
+  }else if(e.type==="wolf"){
+    const a=Math.atan2(player.y-e.y,player.x-e.x);
+    ctx.save();ctx.translate(e.x,e.y);ctx.rotate(a);
+    ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,0,e.r*1.25,e.r*0.78,0,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(e.r*1.05,0,e.r*0.62,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=e.dark;
+    ctx.beginPath();ctx.moveTo(e.r*0.8,-e.r*0.55);ctx.lineTo(e.r*0.95,-e.r*1.05);ctx.lineTo(e.r*1.2,-e.r*0.5);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(e.r*0.8,e.r*0.55);ctx.lineTo(e.r*0.95,e.r*1.05);ctx.lineTo(e.r*1.2,e.r*0.5);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=e.dark;ctx.lineWidth=6;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-e.r*1.2,0);ctx.lineTo(-e.r*1.8,Math.sin(e.walk*2)*6);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.beginPath();
+    ctx.moveTo(e.r*1.5,-4);ctx.lineTo(e.r*1.62,2);ctx.lineTo(e.r*1.38,2);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }else{ /* imp & boss */
+    const big=e.type==="boss";
+    const hover=Math.sin(now*3.4+e.walk)*4;
+    ctx.fillStyle=body;ctx.beginPath();
+    ctx.ellipse(e.x,e.y+hover,e.r,e.r*1.08*squash,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=e.dark;
+    ctx.beginPath();ctx.moveTo(e.x-e.r*0.7,e.y-e.r*0.75+hover);
+    ctx.lineTo(e.x-e.r*1.05,e.y-e.r*1.5+hover);ctx.lineTo(e.x-e.r*0.2,e.y-e.r*0.95+hover);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(e.x+e.r*0.7,e.y-e.r*0.75+hover);
+    ctx.lineTo(e.x+e.r*1.05,e.y-e.r*1.5+hover);ctx.lineTo(e.x+e.r*0.2,e.y-e.r*0.95+hover);ctx.closePath();ctx.fill();
+    if(big){
+      ctx.strokeStyle="#ffd166";ctx.lineWidth=5;
+      ctx.beginPath();ctx.arc(e.x,e.y-e.r*0.95+hover,e.r*0.55,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+      ctx.font="900 15px sans-serif";ctx.fillStyle="#ffb45a";
+      ctx.fillText("👹 EMBER WARDEN",e.x,e.y-e.r-34+hover);
+    }
+  }
+  /* eyes (non-wolf) */
+  if(e.type!=="wolf"){
+    const a=Math.atan2(player.y-e.y,player.x-e.x), ex=Math.cos(a)*3, ey=Math.sin(a)*2;
+    ctx.fillStyle="#1c1c26";ctx.beginPath();
+    ctx.arc(e.x-e.r*0.34+ex,e.y-e.r*0.12+ey,e.r*0.13,0,Math.PI*2);
+    ctx.arc(e.x+e.r*0.34+ex,e.y-e.r*0.12+ey,e.r*0.13,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#ff3b30";ctx.beginPath();
+    ctx.arc(e.x-e.r*0.34+ex,e.y-e.r*0.12+ey,e.r*0.06,0,Math.PI*2);
+    ctx.arc(e.x+e.r*0.34+ex,e.y-e.r*0.12+ey,e.r*0.06,0,Math.PI*2);ctx.fill();
+  }
+  /* hp bar */
+  if(e.hp<e.maxhp){
+    const w=e.type==="boss"?92:44;
+    ctx.fillStyle="rgba(0,0,0,.55)";roundRect(e.x-w/2,e.y-e.r-20,w,8,4);ctx.fill();
+    ctx.fillStyle=e.type==="boss"?"#ff7a2a":"#58c96b";
+    roundRect(e.x-w/2+1,e.y-e.r-19,(w-2)*clamp(e.hp/e.maxhp,0,1),6,3);ctx.fill();
+  }
+}
+function drawMinimap(now){
+  const w=mm.width,h=mm.height,sx=w/WORLD_W,sy=h/WORLD_H;
+  mmx.clearRect(0,0,w,h);
+  mmx.fillStyle="#0d4a73";mmx.fillRect(0,0,w,h);
+  mmx.fillStyle="#5da84c";
+  for(const i of ISLANDS){mmx.beginPath();mmx.ellipse(i.x*sx,i.y*sy,i.rx*sx,i.ry*sy,0,0,Math.PI*2);mmx.fill();}
+  mmx.strokeStyle="#b07f4e";mmx.lineWidth=3;
+  for(const s of BRIDGES){mmx.beginPath();mmx.moveTo(s.x1*sx,s.y1*sy);mmx.lineTo(s.x2*sx,s.y2*sy);mmx.stroke();}
+  mmx.fillStyle="#fff";
+  for(const v of VILLAGES){mmx.beginPath();mmx.arc(v.x*sx,v.y*sy,3.4,0,Math.PI*2);mmx.fill();}
+  const pulse=3+Math.sin(now*5)*1.1;
+  if(stage===0){mmx.fillStyle="#ff9a3c";for(const p of pickups)if(p.kind==="shard"&&!p.taken){mmx.beginPath();mmx.arc(p.x*sx,p.y*sy,3,0,Math.PI*2);mmx.fill();}}
+  if(stage===1){mmx.fillStyle="#ff5c5c";for(const e of enemies){mmx.beginPath();mmx.arc(e.x*sx,e.y*sy,2.6,0,Math.PI*2);mmx.fill();}}
+  if(stage===2){for(const b of beacons){mmx.fillStyle=b.lit?"#ffd166":"#ff7a2a";mmx.beginPath();mmx.arc(b.x*sx,b.y*sy,b.lit?3.4:pulse+1.6,0,Math.PI*2);mmx.fill();}}
+  if(stage===3){mmx.fillStyle="#ff3b30";mmx.beginPath();mmx.arc(SHRINE.x*sx,SHRINE.y*sy,pulse+2.4,0,Math.PI*2);mmx.fill();}
+  mmx.fillStyle="#fff";mmx.strokeStyle="#ff8a2a";mmx.lineWidth=2.4;
+  mmx.beginPath();mmx.arc(player.x*sx,player.y*sy,4.6,0,Math.PI*2);mmx.fill();mmx.stroke();
+}
+
+/* ---- Main loop ---- */
+initGame();
+let lastT=performance.now();
+function frame(t){
+  requestAnimationFrame(frame);
+  let dt=(t-lastT)/1000; lastT=t;
+  dt=Math.min(dt,0.05);
+  if(state==="playing")update(dt);
+  else updateFx(dt);
+  drawWorld(t/1000);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
