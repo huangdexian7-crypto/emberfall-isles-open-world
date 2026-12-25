@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450">
+<rect width="800" height="450" fill="#3d8fa8"/><ellipse cx="400" cy="240" rx="330" ry="190" fill="#8fce6e"/>
+<rect x="330" y="200" width="60" height="50" fill="#f4e1c1"/><rect x="322" y="182" width="76" height="20" fill="#588157"/>
+<circle cx="250" cy="160" r="26" fill="#2d6a4f"/><circle cx="560" cy="300" r="22" fill="#2d6a4f"/>
+<circle cx="470" cy="180" r="12" fill="#ff7b00"/><circle cx="400" cy="300" r="15" fill="#ffb703"/>
+<text x="400" y="90" font-family="sans-serif" font-size="34" font-weight="bold" text-anchor="middle" fill="#10222e">Pinewatch</text>
+</svg>
